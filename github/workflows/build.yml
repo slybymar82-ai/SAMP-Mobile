@@ -1,0 +1,45 @@
+name: Build Down City APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ GTA-2.10 ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Apply Down City changes
+        run: |
+          if [ -f DownCity-changes.zip ]; then unzip -o DownCity-changes.zip; fi
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Install SDK / NDK
+        run: |
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager "platforms;android-34" "build-tools;34.0.0" "ndk;26.2.11394342" "cmake;3.22.1"
+
+      - name: Decode keystore
+        run: echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > "$RUNNER_TEMP/downcity.jks"
+
+      - name: Build release APK
+        env:
+          DC_KEYSTORE: ${{ runner.temp }}/downcity.jks
+          DC_STORE_PASS: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon --stacktrace
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DownCity-APK
+          path: app/build/outputs/apk/release/*.apk
+        
